@@ -38,6 +38,31 @@
       background-color: #d4f5de;
       box-shadow: 0 0 6px rgba(33, 136, 56, 0.4);
     }
+
+    /* ✅ إخفاء الأيقونات داخل PDF */
+ /* ✅ إخفاء الأيقونات فقط داخل PDF — مع بقاء العمود نفسه */
+/* 🌟 تنسيق أيقونة الحذف */
+.delete-icon {
+  cursor: pointer;
+  color: #dc3545;
+  font-size: 18px;
+  transition: 0.2s ease;
+}
+
+.delete-icon:hover {
+  color: #a71d2a;
+  transform: scale(1.2);
+}
+
+/* ✅ إخفاء عمود الحذف بالكامل في PDF */
+@media print {
+  th.no-print,
+  td.no-print {
+    display: none !important;
+  }
+}
+
+
   </style>
 </head>
 
@@ -145,6 +170,7 @@
                 <th>رقم التليفون</th>
                 <th>العنوان</th>
                 <th>ملاحظات</th>
+<th class="no-print">حذف</th> <!-- نسيبه كده، الكلاس no-print هو اللي هيخفيه -->
               </tr>
             </thead>
             <tbody id="reportBody"></tbody>
@@ -190,21 +216,43 @@
           return date >= new Date(start) && date <= new Date(end);
         })
         : allVisits;
+
+      // ✅ ترتيب الزيارات حسب التاريخ تصاعدي
       filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-      filtered.forEach(v => {
+      filtered.forEach((v, index) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-      <td>${v.date}</td>
-      <td>${v.serviceType || '-'}</td>
-      <td>${v.familyNames}</td>
-      <td>${v.phoneNumber || '-'}</td>
-      <td>${v.address || '-'}</td>
-      <td>${v.notes || '-'}</td>`;
+    <td>${v.date}</td>
+    <td>${v.serviceType || '-'}</td>
+    <td>${v.familyNames}</td>
+    <td>${v.phoneNumber || '-'}</td>
+    <td>${v.address || '-'}</td>
+    <td>${v.notes || '-'}</td>
+    <td class="text-center no-print">
+      <span class="delete-icon" title="حذف الزيارة">🗑️</span>
+    </td>`;
         reportBody.appendChild(tr);
+
+        // 🗑️ عند الضغط على الأيقونة
+        tr.querySelector('.delete-icon').addEventListener('click', () => {
+          if (confirm(`هل تريد حذف زيارة  ${v.familyNames}؟`)) {
+            const updatedVisits = allVisits.filter(
+              (item) =>
+                !(
+                  item.date === v.date &&
+                  item.familyNames === v.familyNames &&
+                  item.phoneNumber === v.phoneNumber
+                )
+            );
+            localStorage.setItem('visits', JSON.stringify(updatedVisits));
+            loadVisits(start, end);
+          }
+        });
       });
 
-      // ✅ التحكم في ظهور الزرين حسب وجود زيارات
+
+      // ✅ إظهار أو إخفاء الأزرار العامة
       const deleteBtn = document.getElementById('deleteVisits');
       const downloadBtn = document.getElementById('downloadPdf');
 
@@ -290,50 +338,57 @@
 
 
     // تحميل PDF
-    downloadBtn.addEventListener('click', async () => {
-      if (reportCard.style.display === 'none') {
-        alert('من فضلك اعرض التقرير أولاً');
-        return;
-      }
+downloadBtn.addEventListener('click', async () => {
+  if (reportCard.style.display === 'none') {
+    alert('من فضلك اعرض التقرير أولاً');
+    return;
+  }
 
-      // إخفاء الأزرار قبل التصوير
-      downloadBtn.style.display = 'none';
-      const deleteBtn = document.getElementById('deleteVisits');
-      deleteBtn.style.display = 'none';
+  // إخفاء الأزرار قبل التصوير
+  downloadBtn.style.display = 'none';
+  const deleteBtn = document.getElementById('deleteVisits');
+  deleteBtn.style.display = 'none';
 
-      // نعمل نسخة مؤقتة من التقرير بعرض ثابت (A4)
-      const cloned = reportCard.cloneNode(true);
-      cloned.style.width = '794px'; // عرض A4 بالـ px
-      cloned.style.position = 'absolute';
-      cloned.style.left = '-9999px'; // نخفيها عن الشاشة
-      document.body.appendChild(cloned);
+  // ✅ إخفاء عمود الحذف مؤقتًا قبل إنشاء الـ PDF
+  const deleteCols = document.querySelectorAll('th.no-print, td.no-print');
+  deleteCols.forEach(col => col.style.display = 'none');
 
-      // نصور النسخة بعرض ثابت وجودة عالية
-      const canvas = await html2canvas(cloned, {
-        scale: 2,
-        useCORS: true,
-        windowWidth: 794,
-      });
+  // نعمل نسخة مؤقتة من التقرير بعرض ثابت (A4)
+  const cloned = reportCard.cloneNode(true);
+  cloned.style.width = '794px'; // عرض A4 بالـ px
+  cloned.style.position = 'absolute';
+  cloned.style.left = '-9999px';
+  document.body.appendChild(cloned);
 
-      const imgData = canvas.toDataURL('image/png');
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF('p', 'mm', 'a4');
+  // نصور النسخة
+  const canvas = await html2canvas(cloned, {
+    scale: 2,
+    useCORS: true,
+    windowWidth: 794,
+  });
 
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const imgProps = pdf.getImageProperties(imgData);
-      const pdfWidth = pageWidth - 20;
-      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+  const imgData = canvas.toDataURL('image/png');
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p', 'mm', 'a4');
 
-      pdf.addImage(imgData, 'PNG', 10, 10, pdfWidth, pdfHeight);
-      pdf.save('تقرير_الزيارات.pdf');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const imgProps = pdf.getImageProperties(imgData);
+  const pdfWidth = pageWidth - 20;
+  const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
-      // نحذف النسخة المؤقتة
-      document.body.removeChild(cloned);
+  pdf.addImage(imgData, 'PNG', 10, 10, pdfWidth, pdfHeight);
+  pdf.save('تقرير_الزيارات.pdf');
 
-      // نرجع الأزرار للظهور بعد الحفظ
-      downloadBtn.style.display = 'inline-block';
-      deleteBtn.style.display = 'inline-block';
-    });
+  // نحذف النسخة المؤقتة
+  document.body.removeChild(cloned);
+
+  // ✅ نرجع عمود الحذف بعد الحفظ
+  deleteCols.forEach(col => col.style.display = '');
+
+  // نرجع الأزرار
+  downloadBtn.style.display = 'inline-block';
+  deleteBtn.style.display = 'inline-block';
+});
 
     // 🗑️ زر حذف الزيارات للفترة المحددة
     const deleteBtn = document.getElementById('deleteVisits');
