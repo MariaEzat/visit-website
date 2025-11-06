@@ -125,16 +125,15 @@
     <div id="reportCard" class="card mb-3" style="display:none;">
       <div class="card-body">
         <div class="mb-3">
-  <h5 class="card-title mb-3 w-100 text-end" 
-      style="white-space: normal; line-height: 1.6; font-weight: bold;">
-    كشف زيارات افتقاد القس / سلوانس راضي كاهن بكنيسة ابوفام الجندي بطما
-  </h5>
+          <h5 class="card-title mb-2 w-100 text-end" style="white-space: normal; line-height: 1.6; font-weight: bold;">
+            كشف زيارات افتقاد القس / سلوانس راضي كاهن بكنيسة ابوفام الجندي بطما
+          </h5>
 
-  <div class="d-flex flex-wrap justify-content-end gap-2">
-    <button id="downloadPdf" class="btn btn-outline-success">تحميل PDF</button>
-    <button id="deleteVisits" class="btn btn-outline-danger">🗑️ حذف الزيارات المحددة</button>
-  </div>
-</div>
+          <div class="d-flex flex-wrap justify-content-end gap-2">
+            <button id="downloadPdf" class="btn btn-outline-success">تحميل PDF</button>
+            <button id="deleteVisits" class="btn btn-outline-danger">🗑️ حذف الزيارات المحددة</button>
+          </div>
+        </div>
 
         <div class="table-responsive">
           <table class="table table-bordered table-striped" id="reportTable">
@@ -181,41 +180,42 @@
     }
 
     // عرض الزيارات
-function loadVisits(start = null, end = null) {
-  const allVisits = getAllVisits();
-  reportBody.innerHTML = '';
+    function loadVisits(start = null, end = null) {
+      const allVisits = getAllVisits();
+      reportBody.innerHTML = '';
 
-  const filtered = (start && end)
-    ? allVisits.filter(v => {
-        const date = new Date(v.date);
-        return date >= new Date(start) && date <= new Date(end);
-      })
-    : allVisits;
+      const filtered = (start && end)
+        ? allVisits.filter(v => {
+          const date = new Date(v.date);
+          return date >= new Date(start) && date <= new Date(end);
+        })
+        : allVisits;
+      filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  filtered.forEach(v => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
+      filtered.forEach(v => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
       <td>${v.date}</td>
       <td>${v.serviceType || '-'}</td>
       <td>${v.familyNames}</td>
       <td>${v.phoneNumber || '-'}</td>
       <td>${v.address || '-'}</td>
       <td>${v.notes || '-'}</td>`;
-    reportBody.appendChild(tr);
-  });
+        reportBody.appendChild(tr);
+      });
 
-  // ✅ التحكم في ظهور الزرين حسب وجود زيارات
-  const deleteBtn = document.getElementById('deleteVisits');
-  const downloadBtn = document.getElementById('downloadPdf');
+      // ✅ التحكم في ظهور الزرين حسب وجود زيارات
+      const deleteBtn = document.getElementById('deleteVisits');
+      const downloadBtn = document.getElementById('downloadPdf');
 
-  if (filtered.length === 0) {
-    deleteBtn.style.display = 'none';
-    downloadBtn.style.display = 'none';
-  } else {
-    deleteBtn.style.display = 'inline-block';
-    downloadBtn.style.display = 'inline-block';
-  }
-}
+      if (filtered.length === 0) {
+        deleteBtn.style.display = 'none';
+        downloadBtn.style.display = 'none';
+      } else {
+        deleteBtn.style.display = 'inline-block';
+        downloadBtn.style.display = 'inline-block';
+      }
+    }
 
     // حفظ الأسبوع تلقائيًا عند اختيار أي تاريخ
     function saveWeekAutomatically() {
@@ -290,50 +290,50 @@ function loadVisits(start = null, end = null) {
 
 
     // تحميل PDF
-  downloadBtn.addEventListener('click', async () => {
-  if (reportCard.style.display === 'none') {
-    alert('من فضلك اعرض التقرير أولاً');
-    return;
-  }
+    downloadBtn.addEventListener('click', async () => {
+      if (reportCard.style.display === 'none') {
+        alert('من فضلك اعرض التقرير أولاً');
+        return;
+      }
 
-  // إخفاء الأزرار قبل التصوير
-  downloadBtn.style.display = 'none';
-  const deleteBtn = document.getElementById('deleteVisits');
-  deleteBtn.style.display = 'none';
+      // إخفاء الأزرار قبل التصوير
+      downloadBtn.style.display = 'none';
+      const deleteBtn = document.getElementById('deleteVisits');
+      deleteBtn.style.display = 'none';
 
-  // نعمل نسخة مؤقتة من التقرير بعرض ثابت (A4)
-  const cloned = reportCard.cloneNode(true);
-  cloned.style.width = '794px'; // عرض A4 بالـ px
-  cloned.style.position = 'absolute';
-  cloned.style.left = '-9999px'; // نخفيها عن الشاشة
-  document.body.appendChild(cloned);
+      // نعمل نسخة مؤقتة من التقرير بعرض ثابت (A4)
+      const cloned = reportCard.cloneNode(true);
+      cloned.style.width = '794px'; // عرض A4 بالـ px
+      cloned.style.position = 'absolute';
+      cloned.style.left = '-9999px'; // نخفيها عن الشاشة
+      document.body.appendChild(cloned);
 
-  // نصور النسخة بعرض ثابت وجودة عالية
-  const canvas = await html2canvas(cloned, {
-    scale: 2,
-    useCORS: true,
-    windowWidth: 794,
-  });
+      // نصور النسخة بعرض ثابت وجودة عالية
+      const canvas = await html2canvas(cloned, {
+        scale: 2,
+        useCORS: true,
+        windowWidth: 794,
+      });
 
-  const imgData = canvas.toDataURL('image/png');
-  const { jsPDF } = window.jspdf;
-  const pdf = new jsPDF('p', 'mm', 'a4');
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('p', 'mm', 'a4');
 
-  const pageWidth = pdf.internal.pageSize.getWidth();
-  const imgProps = pdf.getImageProperties(imgData);
-  const pdfWidth = pageWidth - 20;
-  const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const imgProps = pdf.getImageProperties(imgData);
+      const pdfWidth = pageWidth - 20;
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
 
-  pdf.addImage(imgData, 'PNG', 10, 10, pdfWidth, pdfHeight);
-  pdf.save('تقرير_الزيارات.pdf');
+      pdf.addImage(imgData, 'PNG', 10, 10, pdfWidth, pdfHeight);
+      pdf.save('تقرير_الزيارات.pdf');
 
-  // نحذف النسخة المؤقتة
-  document.body.removeChild(cloned);
+      // نحذف النسخة المؤقتة
+      document.body.removeChild(cloned);
 
-  // نرجع الأزرار للظهور بعد الحفظ
-  downloadBtn.style.display = 'inline-block';
-  deleteBtn.style.display = 'inline-block';
-});
+      // نرجع الأزرار للظهور بعد الحفظ
+      downloadBtn.style.display = 'inline-block';
+      deleteBtn.style.display = 'inline-block';
+    });
 
     // 🗑️ زر حذف الزيارات للفترة المحددة
     const deleteBtn = document.getElementById('deleteVisits');
